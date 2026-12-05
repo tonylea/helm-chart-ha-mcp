@@ -1,0 +1,22 @@
+suite: service
+templates:
+  - templates/service.yaml
+release:
+  name: ha-mcp
+tests:
+  - it: exposes port 8086 on a ClusterIP Service
+    asserts:
+      - equal:
+          path: spec.type
+          value: ClusterIP
+      - equal:
+          path: spec.ports
+          value:
+            - name: http
+              port: 8086
+              targetPort: http
+      - equal:
+          path: spec.selector
+          value:
+            app.kubernetes.io/name: ha-mcp
+            app.kubernetes.io/instance: ha-mcp

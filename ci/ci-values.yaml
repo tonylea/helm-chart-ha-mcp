@@ -1,0 +1,8 @@
+homeAssistant:
+  url: http://home-assistant.invalid:8123
+
+secret:
+  name: ha-mcp
+
+dataVolume:
+  emptyDir: {}

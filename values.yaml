@@ -1,0 +1,24 @@
+image:
+  tag: ""
+
+homeAssistant:
+  url: ""
+
+secret:
+  name: ""
+  tokenKey: token
+  secretPathKey: secret-path
+
+logLevel: INFO
+
+settingsUI:
+  enabled: false
+
+dataVolume: {}
+
+resources: {}
+
+httpRoute:
+  enabled: false
+  parentRefs: []
+  hostnames: []

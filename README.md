@@ -27,7 +27,8 @@ Its settings and edit backups live on `dataVolume`.
 ## Fixed settings
 
 - `MCP_HEALTHZ=true` serves `/healthz`, which the probes use.
-- `HA_MCP_DISABLE_UPDATE_CHECK=true`, as the image tag sets the version.
+- `HA_MCP_DISABLE_UPDATE_CHECK=true` and `FASTMCP_CHECK_FOR_UPDATES=off`, as the image tag sets the version.
+- `FASTMCP_SHOW_SERVER_BANNER=false`, so the logs hold no start-up banner.
 
 ## Requirements
 

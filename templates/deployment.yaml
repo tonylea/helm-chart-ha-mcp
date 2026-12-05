@@ -54,6 +54,10 @@ spec:
               value: "true"
             - name: HA_MCP_DISABLE_UPDATE_CHECK
               value: "true"
+            - name: FASTMCP_CHECK_FOR_UPDATES
+              value: "off"
+            - name: FASTMCP_SHOW_SERVER_BANNER
+              value: "false"
             - name: HA_MCP_DISABLE_SETTINGS_UI
               value: {{ not .Values.settingsUI.enabled | quote }}
           livenessProbe:

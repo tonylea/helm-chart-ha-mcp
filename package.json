@@ -1,6 +1,6 @@
 {
   "name": "helm-chart-ha-mcp",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Deploys HA-MCP, which lets AI assistants manage Home Assistant",
   "private": true,
   "repository": {

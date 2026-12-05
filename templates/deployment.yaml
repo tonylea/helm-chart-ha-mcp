@@ -1,0 +1,86 @@
+{{- $url := required "homeAssistant.url is required" .Values.homeAssistant.url -}}
+{{- $secret := required "secret.name is required" .Values.secret.name -}}
+{{- if not .Values.dataVolume -}}
+{{- fail "dataVolume is required: set it to a Kubernetes volume source, such as an nfs or persistentVolumeClaim block" -}}
+{{- end -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    {{- include "ha-mcp.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "ha-mcp.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "ha-mcp.labels" . | nindent 8 }}
+    spec:
+      securityContext:
+        runAsUser: 999
+        runAsGroup: 999
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: ha-mcp
+          image: ghcr.io/homeassistant-ai/ha-mcp:{{ .Values.image.tag | default .Chart.AppVersion }}
+          args:
+            - ha-mcp-web
+          ports:
+            - name: http
+              containerPort: 8086
+          env:
+            - name: HOMEASSISTANT_URL
+              value: {{ $url | quote }}
+            - name: HOMEASSISTANT_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secret }}
+                  key: {{ .Values.secret.tokenKey }}
+            - name: MCP_SECRET_PATH
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secret }}
+                  key: {{ .Values.secret.secretPathKey }}
+            - name: LOG_LEVEL
+              value: {{ .Values.logLevel | quote }}
+            - name: MCP_HEALTHZ
+              value: "true"
+            - name: HA_MCP_DISABLE_UPDATE_CHECK
+              value: "true"
+            - name: HA_MCP_DISABLE_SETTINGS_UI
+              value: {{ not .Values.settingsUI.enabled | quote }}
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          {{- with .Values.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            - name: data
+              mountPath: /home/mcpuser/.ha-mcp
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: data
+          {{- toYaml .Values.dataVolume | nindent 10 }}
+        - name: tmp
+          emptyDir: {}

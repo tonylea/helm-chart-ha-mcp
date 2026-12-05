@@ -1,0 +1,9 @@
+apiVersion: v2
+name: ha-mcp
+description: Deploys HA-MCP, which lets AI assistants manage Home Assistant
+type: application
+version: 1.0.0
+appVersion: 9.4.0
+home: https://github.com/tonylea/helm-chart-ha-mcp
+sources:
+  - https://github.com/homeassistant-ai/ha-mcp

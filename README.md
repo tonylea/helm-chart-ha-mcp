@@ -1,34 +1,62 @@
-# App Name Helm Chart
+# HA-MCP Helm Chart
 
-![Downloads](https://img.shields.io/github/downloads/tonylea/helm-chart-app-name/total)
+![Downloads](https://img.shields.io/github/downloads/tonylea/helm-chart-ha-mcp/total)
 
-[One line: what the chart deploys, linked to the project, and the image it uses, linked to the image's source, with why that image (its official image, or the one the project's docs recommend).]
+Deploys [HA-MCP](https://github.com/homeassistant-ai/ha-mcp), which lets AI assistants manage Home Assistant, using [its official image](https://github.com/homeassistant-ai/ha-mcp/pkgs/container/ha-mcp).
 
-[What makes the chart opinionated, and how it runs: replicas, the update strategy and why, and where App Name keeps its data.]
+It runs one replica with `Recreate`, as HA-MCP doesn't support two servers on one Home Assistant.
+Its settings and edit backups live on `dataVolume`.
 
 ## Values
 
-[A table of every value in `values.yaml` and its default. A value with no default says what it needs, such as "none; required" or "none; the chart creates a claim".]
-
 | Value | Default |
 | --- | --- |
+| `image.tag` | `""` (the chart's `appVersion`) |
+| `homeAssistant.url` | none; required |
+| `secret.name` | none; required |
+| `secret.tokenKey` | `token` |
+| `secret.secretPathKey` | `secret-path` |
+| `logLevel` | `INFO` |
+| `settingsUI.enabled` | `false` |
+| `dataVolume` | none; required, any volume source |
+| `resources` | `{}` |
+| `httpRoute.enabled` | `false` |
+| `httpRoute.parentRefs` | `[]` |
+| `httpRoute.hostnames` | `[]` |
 
 ## Fixed settings
 
-[The settings the chart sets for App Name that can't be changed in its web UI, each with why. Leave this section out if there are none.]
+- `MCP_HEALTHZ=true` serves `/healthz`, which the probes use.
+- `HA_MCP_DISABLE_UPDATE_CHECK=true`, as the image tag sets the version.
 
 ## Requirements
 
-[What has to exist before an install: databases, Secrets and their keys, storage classes, and the Gateway API's `HTTPRoute` CRD when `httpRoute.enabled` is set.]
+- A Secret with keys named by `secret.tokenKey` and `secret.secretPathKey`:
+  - an administrator's long-lived access token from Home Assistant;
+  - the MCP endpoint's path, such as `/private_<random string>`.
+- The Gateway API's `HTTPRoute` CRD, when `httpRoute.enabled` is set.
 
 ## Usage
 
 ```sh
-helm repo add app-name https://tonylea.github.io/helm-chart-app-name
-helm install app-name app-name/app-name --values my-values.yaml
+helm repo add ha-mcp https://tonylea.github.io/helm-chart-ha-mcp
+helm install ha-mcp ha-mcp/ha-mcp --values my-values.yaml
 ```
 
-[An example `my-values.yaml` that sets the required values.]
+An example `my-values.yaml`:
+
+```yaml
+homeAssistant:
+  url: http://home-assistant:8123
+
+secret:
+  name: ha-mcp
+
+dataVolume:
+  nfs:
+    server: nas.example.com
+    path: /exports/ha-mcp
+```
 
 ## Development
 
@@ -36,7 +64,7 @@ Pull requests run:
 
 - `helm lint --strict`, and the rendered chart checked by kubeconform against Kubernetes 1.37.
 - helm-unittest's tests in `tests/`.
-- [An install with chart-testing in a kind cluster, and what it installs against from `ci/kind`, if anything.]
+- An install with chart-testing in a kind cluster, against the Secret in `ci/kind`.
 
 Commits follow Conventional Commits.
 Releases are versioned and tagged automatically from `main`, and published to the Helm repository on this repo's GitHub Pages.

@@ -1,0 +1,203 @@
+suite: deployment
+templates:
+  - templates/deployment.yaml
+set:
+  homeAssistant:
+    url: http://home-assistant:8123
+  secret:
+    name: ha-mcp
+  dataVolume:
+    nfs:
+      server: nas.example
+      path: /ha-mcp
+tests:
+  - it: fails without the Home Assistant URL
+    set:
+      homeAssistant.url: ""
+    asserts:
+      - failedTemplate:
+          errorMessage: homeAssistant.url is required
+
+  - it: fails without the Secret name
+    set:
+      secret.name: ""
+    asserts:
+      - failedTemplate:
+          errorMessage: secret.name is required
+
+  - it: fails without the data volume
+    set:
+      dataVolume: null
+    asserts:
+      - failedTemplate:
+          errorMessage: "dataVolume is required: set it to a Kubernetes volume source, such as an nfs or persistentVolumeClaim block"
+
+  - it: uses the chart's appVersion as the image tag by default
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/homeassistant-ai/ha-mcp:9.4.0
+
+  - it: uses the image tag value when set
+    set:
+      image.tag: 9.3.0
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/homeassistant-ai/ha-mcp:9.3.0
+
+  - it: runs one replica that is replaced rather than rolled
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 1
+      - equal:
+          path: spec.strategy.type
+          value: Recreate
+
+  - it: starts the HTTP server on port 8086
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].args
+          value:
+            - ha-mcp-web
+      - equal:
+          path: spec.template.spec.containers[0].ports
+          value:
+            - name: http
+              containerPort: 8086
+
+  - it: sets every environment variable
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].env
+          value:
+            - name: HOMEASSISTANT_URL
+              value: http://home-assistant:8123
+            - name: HOMEASSISTANT_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: ha-mcp
+                  key: token
+            - name: MCP_SECRET_PATH
+              valueFrom:
+                secretKeyRef:
+                  name: ha-mcp
+                  key: secret-path
+            - name: LOG_LEVEL
+              value: INFO
+            - name: MCP_HEALTHZ
+              value: "true"
+            - name: HA_MCP_DISABLE_UPDATE_CHECK
+              value: "true"
+            - name: HA_MCP_DISABLE_SETTINGS_UI
+              value: "true"
+
+  - it: reads the Secret keys and log level from values
+    set:
+      secret.tokenKey: ha-token
+      secret.secretPathKey: path
+      logLevel: DEBUG
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].env[1].valueFrom.secretKeyRef.key
+          value: ha-token
+      - equal:
+          path: spec.template.spec.containers[0].env[2].valueFrom.secretKeyRef.key
+          value: path
+      - equal:
+          path: spec.template.spec.containers[0].env[3].value
+          value: DEBUG
+
+  - it: serves the settings UI when enabled
+    set:
+      settingsUI.enabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: HA_MCP_DISABLE_SETTINGS_UI
+            value: "false"
+
+  - it: turns the settings UI off by default
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: HA_MCP_DISABLE_SETTINGS_UI
+            value: "true"
+
+  - it: probes /healthz for liveness and readiness
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].livenessProbe
+          value:
+            httpGet:
+              path: /healthz
+              port: http
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe
+          value:
+            httpGet:
+              path: /healthz
+              port: http
+      - notExists:
+          path: spec.template.spec.containers[0].startupProbe
+
+  - it: runs as the image's user without a filesystem group
+    asserts:
+      - equal:
+          path: spec.template.spec.securityContext
+          value:
+            runAsUser: 999
+            runAsGroup: 999
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+
+  - it: locks the container down
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].securityContext
+          value:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+
+  - it: mounts the data volume and a temporary directory
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].volumeMounts
+          value:
+            - name: data
+              mountPath: /home/mcpuser/.ha-mcp
+            - name: tmp
+              mountPath: /tmp
+      - equal:
+          path: spec.template.spec.volumes
+          value:
+            - name: data
+              nfs:
+                server: nas.example
+                path: /ha-mcp
+            - name: tmp
+              emptyDir: {}
+
+  - it: sets no resources by default
+    asserts:
+      - notExists:
+          path: spec.template.spec.containers[0].resources
+
+  - it: sets resources from values
+    set:
+      resources:
+        requests:
+          cpu: 10m
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].resources
+          value:
+            requests:
+              cpu: 10m

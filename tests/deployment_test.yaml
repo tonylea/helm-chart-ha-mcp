@@ -154,13 +154,14 @@ tests:
             periodSeconds: 10
             failureThreshold: 30
 
-  - it: runs as the image's user without a filesystem group
+  - it: runs as the image's user, owning the data volume
     asserts:
       - equal:
           path: spec.template.spec.securityContext
           value:
             runAsUser: 999
             runAsGroup: 999
+            fsGroup: 999
             runAsNonRoot: true
             seccompProfile:
               type: RuntimeDefault

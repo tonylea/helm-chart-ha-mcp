@@ -90,6 +90,10 @@ tests:
               value: "true"
             - name: HA_MCP_DISABLE_UPDATE_CHECK
               value: "true"
+            - name: FASTMCP_CHECK_FOR_UPDATES
+              value: "off"
+            - name: FASTMCP_SHOW_SERVER_BANNER
+              value: "false"
             - name: HA_MCP_DISABLE_SETTINGS_UI
               value: "true"
 
@@ -150,13 +154,14 @@ tests:
             periodSeconds: 10
             failureThreshold: 30
 
-  - it: runs as the image's user without a filesystem group
+  - it: runs as the image's user, owning the data volume
     asserts:
       - equal:
           path: spec.template.spec.securityContext
           value:
             runAsUser: 999
             runAsGroup: 999
+            fsGroup: 999
             runAsNonRoot: true
             seccompProfile:
               type: RuntimeDefault
